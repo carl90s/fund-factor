@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Data & Cache (large binary files)
+cache/
+output/
+*.parquet
+!data/stock_info.parquet
+!data/stock_price_latest.parquet
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp
+test.py
+*.tmp
