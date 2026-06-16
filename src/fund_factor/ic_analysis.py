@@ -26,11 +26,22 @@ from fund_factor.engine import (
 )
 
 
+_nav_cache = None
+
 def load_fund_nav(code):
-    f = os.path.join(CACHE_DIR, "fund_nav", f"{code}.parquet")
-    if not os.path.exists(f):
-        return None
-    return pd.read_parquet(f).set_index("trade_date")["unit_nav"].dropna()
+    """加载单只基金净值 (使用内存缓存)"""
+    global _nav_cache
+    if _nav_cache is None:
+        _nav_cache = {}
+        nav_dir = os.path.join(CACHE_DIR, "fund_nav")
+        if os.path.exists(nav_dir):
+            for f in os.listdir(nav_dir):
+                if f.endswith(".parquet"):
+                    c = f.replace(".parquet", "")
+                    try:
+                        _nav_cache[c] = pd.read_parquet(os.path.join(nav_dir, f)).set_index("trade_date")["unit_nav"].dropna()
+                    except: pass
+    return _nav_cache.get(code)
 
 
 def load_benchmark():
@@ -64,10 +75,11 @@ def compute_all_factors(nav, bm_nav, rf_daily, t):
             f[f"累计收益_{label}"] = ret
     if nav.index[0] <= pd.Timestamp("2020-01-02"):
         n20 = nav[nav.index >= "2020-01-02"]
-        yrs = (n20.index[-1] - n20.index[0]).days / 365.25
-        cum = (n20.iloc[-1] - n20.iloc[0]) / n20.iloc[0]
-        f["2020以来累计收益"] = cum
-        f["2020以来年化收益"] = annualize_return(cum, yrs)
+        if len(n20) > 1:
+            yrs = (n20.index[-1] - n20.index[0]).days / 365.25
+            cum = (n20.iloc[-1] - n20.iloc[0]) / n20.iloc[0]
+            f["2020以来累计收益"] = cum
+            f["2020以来年化收益"] = annualize_return(cum, yrs)
 
     f["日均收益率"] = r.mean()
 

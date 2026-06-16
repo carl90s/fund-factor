@@ -27,9 +27,24 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 def main():
     args = sys.argv[1:]
 
-    # 每次启动自动同步赛道配置 → 基金名单（约3-5秒）
-    from fund_factor.sectors import generate_fund_list
-    generate_fund_list(force=True)
+    # 自动同步赛道配置 → 基金名单 (仅配置变更或首次运行时联网)
+    from fund_factor.sectors import generate_fund_list, load_config, get_sector_names
+    import json, os as _os
+    need_refresh = True
+    sf_path = _os.path.join(_os.path.dirname(__file__), "sector_funds.json")
+    cf_path = _os.path.join(_os.path.dirname(__file__), "sectors_config.json")
+    if _os.path.exists(sf_path):
+        try:
+            with open(sf_path, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            cfg_names = set(get_sector_names())
+            cached_names = set(cached.get("sectors", {}).keys())
+            if cfg_names == cached_names:
+                # 额外检查 config 文件是否比缓存新
+                if _os.path.getmtime(cf_path) <= _os.path.getmtime(sf_path):
+                    need_refresh = False
+        except: pass
+    generate_fund_list(force=need_refresh)
 
     # 赛道管理命令
     if args and args[0] == "sectors":
@@ -100,6 +115,17 @@ def main():
 
         print("\n>>> Step 5: HTML 报告\n")
         import fund_factor.report
+
+    if run_all or "--quarter" in args:
+        print("\n>>> 季度分析: IC + 分层 + 因子整合\n")
+        from fund_factor.quarterly_ic import run as qic_run
+        qic_run()
+        from fund_factor.stratification import run as strat_run
+        strat_run()
+        from fund_factor.factor_integration import run as integ_run
+        integ_run()
+        from fund_factor.quarterly_report import run as qreport_run
+        qreport_run()
 
     print("\nDone. 输出目录: output/")
 
